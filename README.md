@@ -448,7 +448,9 @@ a soft tree cannot learn and measures the four growth decisions:
 ```
 
 That DOI always resolves to the most recent release. To cite the exact version
-you ran, use the DOI of that release instead; v0.9.3 is
+you ran, use the DOI of that release instead; v0.10.0 is
+[10.5281/zenodo.24637431](https://doi.org/10.5281/zenodo.24637431),
+v0.9.3 is
 [10.5281/zenodo.24604422](https://doi.org/10.5281/zenodo.24604422),
 v0.9.2 is
 [10.5281/zenodo.24155776](https://doi.org/10.5281/zenodo.24155776),
