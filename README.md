@@ -29,6 +29,7 @@ Decision boundary learning with Soft Decision Trees on a toy dataset.
 - `explain()`: per-prediction explanations with the path taken, the gates on it and a verified counterfactual
 - Exports without PyTorch: `to_numpy()` is the same model in numpy with a JSON round trip, `to_onnx()` the same model for any ONNX runtime (11 microseconds a row), `to_hard_tree()` a readable rule tree
 - Combined 5x2cv F test, McNemar's test, paired t-test for classifier comparison
+- `neural_trees.audit`: compare interpretable models at equal size (nonzero weights, splits or score cells), with selection rows and a test that can be scored only once
 - `sample_weight` and `class_weight` on every classifier; sparse input where it is cheap
 - Tested on standard benchmarks (Iris, Wine, Breast Cancer), with the table checked in CI
 
@@ -255,6 +256,44 @@ labels. Below 1 000 rows it is the wrong tool: the per-leaf
 soft tree is 1.2 points better there. Tables, the cases where it does not
 help and what was tried and dropped are on the
 [Large tables](https://cagritemel.com/neural-trees/large_tables.html) page.
+
+### Comparing interpretable models at equal size
+
+Two tree models with 16 splits are not the same size when one of them has
+oblique gates: each such gate weighs every input, so 16 splits can be
+thousands of weights. `neural_trees.audit` counts every model in the unit
+of its family and runs the comparison so that the test rows are looked at
+once.
+
+```python
+from neural_trees.audit import Audit, Cell, reading_cost, size
+
+size(model)               # e.g. Size(unit="weights", value=..., ...) for a soft tree
+reading_cost(model, X)    # trees, deepest tree, split tests per prediction
+
+audit = Audit("audit.lock.json")
+audit.add("figs", lambda k, seed: FIGSClassifier(max_rules=k, random_state=seed), budgets=[128, 512])
+audit.add("dfigs", lambda k, seed: DistilledFIGS(max_rules=k, random_state=seed), budgets=[128, 512])
+audit.hypothesis("H1", "dfigs@512", "figs@512", metric="accuracy")
+
+audit.select(cells)                          # selection rows, as often as needed
+audit.freeze(cells=[c.name for c in cells])  # plan and its hash go into the lock file
+report = audit.test(cells)                   # test rows, once; a second call raises
+print(report.to_markdown())
+```
+
+The units: nonzero decision weights for the soft and oblique trees of this
+library, linear models and networks (biases not counted); splits for
+scikit-learn trees and tree ensembles, FIGS, `DistilledFIGS`, XGBoost and
+LightGBM, each split being one weight; score cells for EBM, which are not
+comparable with the other two. `register_size` adds a model family.
+Hypotheses are paired over cells (mean difference, 95% bootstrap interval,
+wins and losses, Wilcoxon signed-rank test) with Holm's adjustment within
+each family of hypotheses. The report warns when a model stopped below its
+budget (FIGS does when it fits its training labels exactly) and when two
+compared models are counted in units that do not compare. The lock file is
+a record of the order of events, plan first and test second, not a
+security boundary: deleting it removes the lock.
 
 ## Algorithms
 
